@@ -23,8 +23,8 @@
 3. 手机同 Wi-Fi:装 `android/RemoteControl.apk`(或浏览器开 `http://<工作站IP>:8090`),
    输入服务器地址 `192.168.31.220:8090` + 唯一密钥(`backend/data/token.json`),一次输入永久记住
 
-外网访问:hub 绑 0.0.0.0,套 frp 即可(可复用 D:\stzb-tunnel 的 ChmlFrp:hn.frp.one,
-在面板新建一条 → 本机 8090 的 TCP 隧道后,把代理段抄进 frpc.ini 重启 frpc),密钥就是唯一门禁。
+外网访问:**Tailscale**(主路)。手机装 Tailscale 登同账号,服务器地址填工作站 tailnet IP
+(当前 `100.91.7.76:8090`);局域网内填 `192.168.31.220:8090`。密钥就是唯一门禁。
 
 ## 环境变量(agent.py)
 
