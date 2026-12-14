@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int CURRENT_VERSION_CODE = 1;
+    private static final int CURRENT_VERSION_CODE = 2;
     private WebView web;
     private LinearLayout form;
     private String server;
