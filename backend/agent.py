@@ -16,7 +16,8 @@ import uuid
 import websockets
 from claude_agent_sdk import (
     AssistantMessage, ClaudeAgentOptions, PermissionResultAllow, PermissionResultDeny,
-    ResultMessage, SystemMessage, TextBlock, ToolUseBlock, get_session_messages, list_sessions, query,
+    ResultMessage, SystemMessage, TextBlock, ThinkingBlock, ToolUseBlock,
+    get_session_messages, list_sessions, query,
 )
 
 HUB_URL = os.environ.get("RC_HUB_URL", "ws://127.0.0.1:8090/ws/agent")
@@ -130,13 +131,18 @@ async def run_cc(ws, session, prompt, model, mode, cwd, cc_state):
                     session = sid
             elif isinstance(m, AssistantMessage):
                 for b in m.content:
-                    if isinstance(b, TextBlock) and b.text:
+                    if isinstance(b, ThinkingBlock) and b.thinking:
+                        await ws.send(json.dumps({
+                            "type": "event", "session": session, "kind": "think",
+                            "text": b.thinking}))
+                    elif isinstance(b, TextBlock) and b.text:
                         await ws.send(json.dumps({
                             "type": "event", "session": session, "kind": "delta", "text": b.text}))
                     elif isinstance(b, ToolUseBlock):
+                        arg = json.dumps(b.input, ensure_ascii=False)[:120]
                         await ws.send(json.dumps({
                             "type": "event", "session": session, "kind": "tool",
-                            "text": f"🔧 {b.name}"}))
+                            "text": f"🔧 {b.name} {arg}"}))
             elif isinstance(m, ResultMessage):
                 text = getattr(m, "result", "") or ""
                 await ws.send(json.dumps({
@@ -157,12 +163,9 @@ async def main():
     while True:
         try:
             async with websockets.connect(url, max_size=None) as ws:
-                await ws.send(json.dumps({"type": "register", "name": name}))
+                await ws.send(json.dumps({"type": "register", "name": CC_NAME}))
                 reg = json.loads(await ws.recv())
                 print(f"[agent] 已注册为 {reg['name']}", flush=True)
-                await ws.send(json.dumps({"type": "register", "name": CC_NAME}))
-                reg2 = json.loads(await ws.recv())
-                print(f"[agent] 已注册为 {reg2['name']}", flush=True)
                 model = None
                 async with httpx.AsyncClient(timeout=30) as client:
                     try:
@@ -186,11 +189,18 @@ async def dispatch(ws, msg, histories, model, cc_state):
     if t == "task":
         asyncio.create_task(run_task(ws, msg["session"], msg["prompt"], histories, model))
     elif t == "cc_sessions":
-        items = [
-            {"id": s.session_id, "title": s.summary or s.first_prompt or s.session_id[:8],
-             "cwd": s.cwd}
-            for s in list_sessions(limit=60)
-        ]
+        seen, items = set(), []
+        for s in list_sessions(limit=120, include_worktrees=False):
+            if s.session_id in seen:
+                continue
+            if s.cwd and "scratch-workspaces" in s.cwd:
+                continue
+            seen.add(s.session_id)
+            items.append({"id": s.session_id,
+                          "title": s.summary or s.first_prompt or s.session_id[:8],
+                          "cwd": s.cwd})
+            if len(items) >= 40:
+                break
         await ws.send(json.dumps({"type": "cc_sessions", "items": items}))
     elif t == "cc_history":
         try:

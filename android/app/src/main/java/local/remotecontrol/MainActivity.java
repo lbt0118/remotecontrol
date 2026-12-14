@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int CURRENT_VERSION_CODE = 5;
+    private static final int CURRENT_VERSION_CODE = 6;
     private static final String DEFAULT_SERVER = "100.91.7.76:8090";
     private static final String DEFAULT_KEY = "lbt0118";
     private WebView web;
@@ -117,7 +117,11 @@ public class MainActivity extends Activity {
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
         i.setDataAndType(u, "application/vnd.android.package-archive");
         i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(i);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "拉起安装器失败: " + e, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void buildForm(SharedPreferences prefs, String server) {

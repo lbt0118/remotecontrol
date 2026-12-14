@@ -11,7 +11,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -103,6 +103,18 @@ async def manifest():
 @app.get("/sw.js")
 async def sw():
     return FileResponse(WEB_DIR / "sw.js", media_type="application/javascript")
+
+
+@app.post("/api/upload")
+async def upload(request: Request):
+    name = Path(request.query_params.get("name", "upload.bin")).name
+    data = await request.body()
+    if not data:
+        return JSONResponse({"error": "empty"}, status_code=400)
+    out = DATA_DIR / "uploads" / f"{int(time.time())}_{name}"
+    out.parent.mkdir(exist_ok=True)
+    out.write_bytes(data)
+    return {"path": str(out), "size": len(data)}
 
 
 @app.get("/api/token")
