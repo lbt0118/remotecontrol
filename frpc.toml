@@ -1,0 +1,11 @@
+serverAddr = "35.212.227.85"
+serverPort = 7000
+auth.method = "token"
+auth.token = "rc-gcp-2026"
+
+[[proxies]]
+name = "rc-hub"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8090
+remotePort = 8443
