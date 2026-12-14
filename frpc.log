@@ -1,5 +1,0 @@
-[1;34m2026-12-14 17:27:47.857 [I] [sub/root.go:194] start frpc service for config file [D:\AI\RemoteControl\frpc.toml] with aggregated configuration
-[0m[1;34m2026-12-14 17:27:47.862 [I] [client/service.go:369] try to connect to server...
-[0m[1;33m2026-12-14 17:27:57.863 [W] [client/service.go:380] connect to server error: dial tcp 35.212.227.85:7000: i/o timeout
-[0m[1;34m2026-12-14 17:27:57.863 [I] [sub/root.go:211] frpc service for config file [D:\AI\RemoteControl\frpc.toml] stopped
-[0mlogin to the server failed: dial tcp 35.212.227.85:7000: i/o timeout. With loginFailExit enabled, no additional retries will be attempted

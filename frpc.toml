@@ -2,6 +2,8 @@ serverAddr = "35.212.227.85"
 serverPort = 7000
 auth.method = "token"
 auth.token = "rc-gcp-2026"
+loginFailExit = false
+transport.tls.enable = false
 
 [[proxies]]
 name = "rc-hub"
