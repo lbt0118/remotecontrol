@@ -12,8 +12,9 @@ mkdir "%B%\gen" "%B%\obj" "%B%\dex" 2>nul
 
 "%BT%\aapt2.exe" compile --dir "%SRC%\res" -o "%B%\res.zip" || goto :err
 "%BT%\aapt2.exe" link -o "%B%\base.apk" -I "%AJ%" --manifest "%SRC%\AndroidManifest.xml" --java "%B%\gen" "%B%\res.zip" || goto :err
-"%JDK%\javac.exe" -encoding UTF-8 -source 8 -target 8 -classpath "%AJ%" -d "%B%\obj" "%B%\gen\local\remotecontrol\R.java" "%SRC%\java\local\remotecontrol\MainActivity.java" || goto :err
-"%JDK%\java.exe" -cp "%BT%\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 24 --lib "%AJ%" --output "%B%\dex" "%B%\obj\local\remotecontrol\MainActivity.class" "%B%\obj\local\remotecontrol\R.class" || goto :err
+"%JDK%\javac.exe" -encoding UTF-8 -source 8 -target 8 -classpath "%AJ%" -d "%B%\obj" "%B%\gen\local\remotecontrol\R.java" "%SRC%\java\local\remotecontrol\MainActivity.java" "%SRC%\java\local\remotecontrol\RcProvider.java" || goto :err
+pushd "%B%\obj" && "%JDK%\jar.exe" cf "%B%\classes.jar" local && popd
+"%JDK%\java.exe" -cp "%BT%\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 24 --lib "%AJ%" --output "%B%\dex" "%B%\classes.jar" || goto :err
 copy /y "%B%\base.apk" "%B%\app.unsigned.apk" >nul
 pushd "%B%\dex" && "%JDK%\jar.exe" uf "%B%\app.unsigned.apk" classes.dex && popd
 "%BT%\zipalign.exe" -f 4 "%B%\app.unsigned.apk" "%B%\app.aligned.apk" || goto :err

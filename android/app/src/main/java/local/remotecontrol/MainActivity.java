@@ -1,6 +1,7 @@
 package local.remotecontrol;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -16,20 +17,86 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
+    private static final int CURRENT_VERSION_CODE = 1;
     private WebView web;
     private LinearLayout form;
+    private String server;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        String server = prefs.getString("server", "");
+        server = prefs.getString("server", "");
         String key = prefs.getString("key", "");
         if (server.isEmpty() || key.isEmpty()) {
             buildForm(prefs, server);
         } else {
             buildWebView("http://" + server + "/?key=" + key);
+            checkUpdate();
         }
+    }
+
+    private void checkUpdate() {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                        new java.net.URL("http://" + server + "/api/app/version").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                java.io.BufferedReader r = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String ln;
+                while ((ln = r.readLine()) != null) sb.append(ln);
+                org.json.JSONObject j = new org.json.JSONObject(sb.toString());
+                int vc = j.optInt("version_code", 0);
+                if (vc > CURRENT_VERSION_CODE) {
+                    String name = j.optString("version_name", "");
+                    String log = j.optString("changelog", "");
+                    runOnUiThread(() -> promptUpdate(name, log));
+                }
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    private void promptUpdate(String name, String log) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("发现新版本 v" + name)
+                .setMessage(log)
+                .setPositiveButton("更新", (d, w) -> downloadApk())
+                .setNegativeButton("稍后", null)
+                .show();
+    }
+
+    private void downloadApk() {
+        android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(
+                android.net.Uri.parse("http://" + server + "/api/app/apk"));
+        r.setDestinationInExternalFilesDir(this, null, "update.apk");
+        r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        long id = dm.enqueue(r);
+        android.content.BroadcastReceiver receiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context ctx, android.content.Intent intent) {
+                if (android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())
+                        && intent.getLongExtra(android.app.DownloadManager.EXTRA_DOWNLOAD_ID, -1) == id) {
+                    unregisterReceiver(this);
+                    installApk();
+                }
+            }
+        };
+        registerReceiver(receiver, new android.content.IntentFilter(
+                android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+    }
+
+    private void installApk() {
+        java.io.File f = new java.io.File(getExternalFilesDir(null), "update.apk");
+        android.net.Uri u = android.net.Uri.parse("content://local.remotecontrol.fileprovider/update.apk");
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+        i.setDataAndType(u, "application/vnd.android.package-archive");
+        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
     }
 
     private void buildForm(SharedPreferences prefs, String server) {

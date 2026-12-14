@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -76,6 +76,25 @@ async def sw():
 @app.get("/api/token")
 async def get_token():
     return {"token": TOKEN}
+
+
+UPDATES_DIR = DATA_DIR / "updates"
+
+
+@app.get("/api/app/version")
+async def app_version():
+    f = UPDATES_DIR / "version.json"
+    if not f.exists():
+        return JSONResponse({"version_code": 0, "version_name": "0", "changelog": "", "force": False})
+    return FileResponse(f, media_type="application/json")
+
+
+@app.get("/api/app/apk")
+async def app_apk():
+    f = UPDATES_DIR / "RemoteControl.apk"
+    if not f.exists():
+        return JSONResponse({"error": "apk not published"}, status_code=404)
+    return FileResponse(f, media_type="application/vnd.android.package-archive", filename="RemoteControl.apk")
 
 
 @app.get("/")
