@@ -1,5 +1,5 @@
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open('rc-v1').then(c => c.addAll(['/', '/manifest.json'])));
+  e.waitUntil(caches.open('rc-v2').then(c => c.addAll(['/', '/manifest.json'])));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(e.request).then(r => r || fetch(e.request).then(res => {
       const copy = res.clone();
-      caches.open('rc-v1').then(c => c.put(e.request, copy)).catch(() => {});
+      caches.open('rc-v2').then(c => c.put(e.request, copy)).catch(() => {});
       return res;
     }).catch(() => caches.match('/')))
   );
