@@ -112,12 +112,19 @@ async def run_cc(ws, session, prompt, model, mode, cwd, cc_state):
             perms.pop(rid, None)
         return PermissionResultAllow() if allow else PermissionResultDeny(message="用户在远端拒绝了这次调用")
 
+    import pathlib
+    env = {}
+    try:
+        env = json.loads((pathlib.Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8")).get("env", {})
+    except Exception:
+        pass
     opts = ClaudeAgentOptions(
         cwd=cwd or None,
         model=model or None,
         permission_mode=mode or None,
         can_use_tool=can_use_tool,
         resume=None if session in ("(new)", "", None) else session,
+        env=env,
     )
     try:
         async for m in query(prompt=prompt, options=opts):
