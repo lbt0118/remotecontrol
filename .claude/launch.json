@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rc-hub",
+      "runtimeExecutable": "D:\\ProgramData\\miniconda3\\python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "hub:app", "--host", "127.0.0.1", "--port", "8090"],
+      "cwd": "D:\\AI\\RemoteControl\\backend",
+      "port": 8090
+    }
+  ]
+}
