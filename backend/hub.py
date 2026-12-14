@@ -12,7 +12,8 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -20,11 +21,16 @@ WEB_DIR = BASE_DIR.parent / "web"
 TOKEN_FILE = DATA_DIR / "token.json"
 
 
+KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 去掉易混淆的 O/0/I/1
+
+
 def load_token() -> str:
     DATA_DIR.mkdir(exist_ok=True)
     if TOKEN_FILE.exists():
-        return json.loads(TOKEN_FILE.read_text(encoding="utf-8"))["token"]
-    token = secrets.token_urlsafe(12)
+        token = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))["token"]
+        if len(token) == 8 and all(c in KEY_ALPHABET for c in token):
+            return token
+    token = "".join(secrets.choice(KEY_ALPHABET) for _ in range(8))
     TOKEN_FILE.write_text(json.dumps({"token": token}), encoding="utf-8")
     return token
 
@@ -56,6 +62,19 @@ def instance_list_payload():
         "type": "instances",
         "items": [n for n, v in instances.items() if v["online"]],
     }
+
+
+app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
+
+
+@app.get("/manifest.json")
+async def manifest():
+    return FileResponse(WEB_DIR / "manifest.json", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+async def sw():
+    return FileResponse(WEB_DIR / "sw.js", media_type="application/javascript")
 
 
 @app.get("/api/token")

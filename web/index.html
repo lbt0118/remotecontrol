@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/web/icon-192.png">
 <title>远程控制</title>
 <style>
   :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --fg:#e6e9ef; --dim:#8b93a3; --acc:#4f8cff; }
@@ -36,7 +38,7 @@
 <body>
 <div id="login">
   <h1>远程控制</h1>
-  <input id="token" type="password" placeholder="访问令牌">
+  <input id="token" type="text" placeholder="唯一密钥" autocomplete="off">
   <button onclick="login()">连接</button>
 </div>
 <header>
@@ -59,10 +61,12 @@ let ws = null, currentSession = null, streaming = null;
 const $ = id => document.getElementById(id);
 
 function login() {
-  const token = $('token').value.trim() || new URLSearchParams(location.search).get('token') || '';
+  const q = new URLSearchParams(location.search);
+  const token = $('token').value.trim().toUpperCase() || q.get('key') || q.get('token') || '';
   localStorage.setItem('rc_token', token);
   connect(token);
 }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
 function connect(token) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';

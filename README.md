@@ -10,17 +10,21 @@
                                                   Agent ──http──> Strata (127.0.0.1:8080, OpenAI 兼容)
 ```
 
-- `backend/hub.py` — 中枢:注册实例、转发任务、广播流式事件、token 鉴权(首次启动生成在 `backend/data/token.json`)
+- `backend/hub.py` — 中枢:注册实例、转发任务、广播流式事件、唯一密钥鉴权(8 位无混淆字符,生成在 `backend/data/token.json`)
 - `backend/agent.py` — 被控机实例:注册机器名,收任务调本地 LLM 流式回传,断线自动重连
-- `web/index.html` — 移动端优先的单文件 Dashboard(骨架期无构建步骤)
+- `web/index.html` — 移动端优先的单文件 Dashboard,已带 PWA(manifest+sw),浏览器「添加到主屏」即成 App
+- `android/` — 安卓壳 App(WebView):首输「服务器地址 + 唯一密钥」,之后直连;`build_apk.bat` 用
+  D:\Dev\Android\Sdk(34)+ JDK17 手工工具链构建,产物 `android/RemoteControl.apk`(debug 签名)
 
 ## 启动
 
-1. `start_hub.bat` — 起 hub 并自动带 token 打开浏览器
+1. `start_hub.bat` — 起 hub 并自动带密钥打开浏览器
 2. `start_agent.bat` — 起 agent(机器名 workstation)
-3. 手机同 Wi-Fi 访问 `http://<工作站IP>:8090`,输入 token(`backend/data/token.json`)
+3. 手机同 Wi-Fi:装 `android/RemoteControl.apk`(或浏览器开 `http://<工作站IP>:8090`),
+   输入服务器地址 `192.168.31.220:8090` + 唯一密钥(`backend/data/token.json`),一次输入永久记住
 
-外网访问:hub 绑的是 0.0.0.0,套 Tailscale/frp 即可,token 就是唯一门禁(建议穿透时上 HTTPS)。
+外网访问:hub 绑 0.0.0.0,套 frp 即可(可复用 D:\stzb-tunnel 的 ChmlFrp:hn.frp.one,
+在面板新建一条 → 本机 8090 的 TCP 隧道后,把代理段抄进 frpc.ini 重启 frpc),密钥就是唯一门禁。
 
 ## 环境变量(agent.py)
 
