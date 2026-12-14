@@ -56,6 +56,22 @@ instances: dict[str, dict] = {}
 sessions: dict[str, dict] = {}
 browsers: list[WebSocket] = []
 
+SESSIONS_FILE = DATA_DIR / "sessions.json"
+
+
+def load_sessions():
+    if SESSIONS_FILE.exists():
+        for sid, s in json.loads(SESSIONS_FILE.read_text(encoding="utf-8")).items():
+            sessions[sid] = s
+
+
+def save_sessions():
+    SESSIONS_FILE.write_text(
+        json.dumps(sessions, ensure_ascii=False), encoding="utf-8")
+
+
+load_sessions()
+
 
 async def broadcast(payload: dict):
     dead = []
@@ -145,6 +161,7 @@ async def agent_ws(ws: WebSocket):
                     role = "assistant" if msg.get("kind") == "done" else "system"
                     if msg.get("text"):
                         sess["messages"].append({"role": role, "content": msg["text"]})
+                    save_sessions()
     except WebSocketDisconnect:
         pass
     finally:
@@ -186,6 +203,7 @@ async def browser_ws(ws: WebSocket):
                     "created": time.time(),
                     "messages": [],
                 }
+                save_sessions()
                 await ws.send_json({
                     "type": "sessions", "instance": inst,
                     "items": [
@@ -212,7 +230,9 @@ async def browser_ws(ws: WebSocket):
                 agent = instances.get(sess["instance"], {}).get("ws")
                 if agent is None:
                     sess["messages"].append({"role": "system", "content": "(实例已离线)"})
+                    save_sessions()
                     continue
+                save_sessions()
                 await agent.send_json({"type": "task", "session": sid, "prompt": text})
     except WebSocketDisconnect:
         pass

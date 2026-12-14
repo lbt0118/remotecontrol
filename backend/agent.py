@@ -56,8 +56,9 @@ async def run_task(ws, session: str, prompt: str, histories: dict, model: str):
                             "type": "event", "session": session,
                             "kind": "delta", "text": delta,
                         }))
-        history.append({"role": "assistant", "content": "".join(full)})
-        await ws.send(json.dumps({"type": "event", "session": session, "kind": "done", "text": ""}))
+        text = "".join(full)
+        history.append({"role": "assistant", "content": text})
+        await ws.send(json.dumps({"type": "event", "session": session, "kind": "done", "text": text}))
     except Exception as e:
         await ws.send(json.dumps({
             "type": "event", "session": session, "kind": "error",

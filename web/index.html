@@ -91,7 +91,10 @@ function handle(msg) {
     const sel = $('session');
     sel.innerHTML = msg.items.map(s => `<option value="${s.id}">${s.title}</option>`).join('');
     if (msg.items.length) { currentSession = msg.items[0].id; loadHistory(); }
-    else { currentSession = null; $('chat').innerHTML = ''; }
+    else {
+      currentSession = null; $('chat').innerHTML = '';
+      if (!window._autoTried) { window._autoTried = true; newSession(); }
+    }
   } else if (msg.type === 'history') {
     if (msg.session !== currentSession) return;
     $('chat').innerHTML = '';
