@@ -17,13 +17,15 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int CURRENT_VERSION_CODE = 4;
+    private static final int CURRENT_VERSION_CODE = 5;
     private static final String DEFAULT_SERVER = "100.91.7.76:8090";
     private static final String DEFAULT_KEY = "lbt0118";
     private WebView web;
     private LinearLayout form;
     private String server;
     private SharedPreferences prefs;
+    private int currentVc;
+    private boolean pendingInstall;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,6 +35,15 @@ public class MainActivity extends Activity {
         String key = prefs.getString("key", DEFAULT_KEY);
         buildWebView("http://" + server + "/?key=" + key);
         checkUpdate();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstall) {
+            pendingInstall = false;
+            if (getPackageManager().canRequestPackageInstalls()) installApk();
+        }
     }
 
     private void checkUpdate() {
@@ -49,7 +60,9 @@ public class MainActivity extends Activity {
                 while ((ln = r.readLine()) != null) sb.append(ln);
                 org.json.JSONObject j = new org.json.JSONObject(sb.toString());
                 int vc = j.optInt("version_code", 0);
-                if (vc > CURRENT_VERSION_CODE) {
+                currentVc = vc;
+                int dismissed = prefs.getInt("dismissed_vc", 0);
+                if (vc > CURRENT_VERSION_CODE && vc > dismissed) {
                     String name = j.optString("version_name", "");
                     String log = j.optString("changelog", "");
                     runOnUiThread(() -> promptUpdate(name, log));
@@ -64,7 +77,7 @@ public class MainActivity extends Activity {
                 .setTitle("发现新版本 v" + name)
                 .setMessage(log)
                 .setPositiveButton("更新", (d, w) -> downloadApk())
-                .setNegativeButton("稍后", null)
+                .setNegativeButton("稍后", (d, w) -> prefs.edit().putInt("dismissed_vc", currentVc).apply())
                 .show();
     }
 
@@ -75,6 +88,7 @@ public class MainActivity extends Activity {
         r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         long id = dm.enqueue(r);
+        prefs.edit().putInt("dismissed_vc", currentVc).apply();
         android.content.BroadcastReceiver receiver = new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(Context ctx, android.content.Intent intent) {
@@ -90,7 +104,15 @@ public class MainActivity extends Activity {
     }
 
     private void installApk() {
-        java.io.File f = new java.io.File(getExternalFilesDir(null), "update.apk");
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            pendingInstall = true;
+            Toast.makeText(this, "请先允许本应用安装未知应用,再点更新", Toast.LENGTH_LONG).show();
+            startActivity(new android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + getPackageName()))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
         android.net.Uri u = android.net.Uri.parse("content://local.remotecontrol.fileprovider/update.apk");
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
         i.setDataAndType(u, "application/vnd.android.package-archive");
