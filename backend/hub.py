@@ -22,6 +22,7 @@ TOKEN_FILE = DATA_DIR / "token.json"
 
 
 DEFAULT_KEY = "lbt0118"
+CC_NAME = "Claude Code"
 
 
 def load_token() -> str:
@@ -148,14 +149,21 @@ async def agent_ws(ws: WebSocket):
                 instances[name] = {"ws": ws, "online": True}
                 await ws.send_json({"type": "registered", "name": name})
                 await broadcast(instance_list_payload())
+            elif msg.get("type") in ("cc_sessions", "cc_history"):
+                await broadcast(msg)
             elif msg.get("type") == "event":
-                # agent 回传: delta/done/error,转发给所有浏览器
-                await broadcast({
+                # agent 回传: delta/tool/perm/done/error/newcc,转发给所有浏览器
+                payload = {
                     "type": "event",
                     "session": msg.get("session"),
                     "kind": msg.get("kind", "delta"),
                     "text": msg.get("text", ""),
-                })
+                }
+                if msg.get("request_id"):
+                    payload["request_id"] = msg["request_id"]
+                if msg.get("new_session"):
+                    payload["new_session"] = msg["new_session"]
+                await broadcast(payload)
                 if msg.get("kind") in ("done", "error") and msg.get("session") in sessions:
                     sess = sessions[msg["session"]]
                     role = "assistant" if msg.get("kind") == "done" else "system"
@@ -186,11 +194,22 @@ async def browser_ws(ws: WebSocket):
                 await ws.send_json(instance_list_payload())
             elif t == "sessions":
                 inst = msg.get("instance")
+                if inst == CC_NAME:
+                    agent = instances.get(CC_NAME, {}).get("ws")
+                    if agent:
+                        await agent.send_json({"type": "cc_sessions"})
+                    else:
+                        await ws.send_json({"type": "cc_sessions", "items": []})
+                    continue
                 items = [
                     {"id": sid, "title": s["title"], "created": s["created"]}
                     for sid, s in sessions.items() if s["instance"] == inst
                 ]
                 await ws.send_json({"type": "sessions", "instance": inst, "items": items})
+            elif t in ("cc_history", "cc_send", "cc_approve"):
+                agent = instances.get(CC_NAME, {}).get("ws")
+                if agent:
+                    await agent.send_json(msg)
             elif t == "create":
                 inst = msg.get("instance")
                 if inst not in instances or not instances[inst]["online"]:

@@ -55,6 +55,14 @@
   .msg.assistant { align-self:flex-start; color:var(--fg); padding-left:4px; }
   .msg.assistant .who { font-size:12px; color:var(--dim); margin-bottom:3px; }
   .msg.system { align-self:center; color:var(--err); font-size:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 12px; }
+  .msg.tool { align-self:flex-start; color:var(--dim); font-size:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
+  .msg.perm { align-self:stretch; background:var(--panel); border:1px solid #8a6d1f; border-radius:10px; padding:10px 12px; }
+  .msg.perm .permText { font-size:13px; color:#e8c56a; word-break:break-all; margin-bottom:8px; }
+  .msg.perm .permBtns { display:flex; gap:8px; }
+  .msg.perm button { flex:1; border:none; border-radius:8px; padding:8px; font:inherit; cursor:pointer; }
+  .msg.perm .allow { background:var(--ok); color:#fff; }
+  .msg.perm .deny { background:var(--panel2); color:var(--fg); border:1px solid var(--line); }
+  .msg.perm.answered button { opacity:.4; }
   .empty { margin:auto; text-align:center; color:var(--dim); }
   .empty .big { font-size:40px; margin-bottom:8px; }
 
@@ -131,7 +139,20 @@
   <div class="infoRow"><span class="k">状态</span><span class="v" id="iInstState">—</span></div>
   <h3>会话</h3>
   <div class="infoRow"><span class="k">ID</span><span class="v" id="iSessId">—</span></div>
-  <div class="infoRow"><span class="k">消息数</span><span class="v" id="iMsgCount">0</span></div>
+  <div class="infoRow"><span class="k">目录</span><span class="v" id="iCwd">—</span></div>
+  <div class="infoRow hidden" id="rowMsgCount"><span class="k">消息数</span><span class="v" id="iMsgCount">0</span></div>
+  <div id="ccControls" class="hidden">
+    <h3>模型</h3>
+    <div class="infoRow"><select id="modelSel" style="width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px">
+      <option value="">默认</option><option value="sonnet">Sonnet 5.5</option>
+      <option value="opus">Opus 5.5</option><option value="haiku">Haiku 5.5</option>
+    </select></div>
+    <h3>权限</h3>
+    <div class="infoRow"><select id="modeSel" style="width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px">
+      <option value="">逐项询问</option><option value="acceptEdits">自动接受编辑</option>
+      <option value="bypassPermissions">完全放行</option>
+    </select></div>
+  </div>
   <h3>帮助</h3>
   <div class="infoRow"><span class="k">密钥</span><span class="v">lbt0118</span></div>
   <div class="infoRow"><span class="k">外网</span><span class="v">Tailscale 100.91.7.76:8090</span></div>
@@ -172,7 +193,22 @@ function connect(token, first) {
   ws.onmessage = e => handle(JSON.parse(e.data));
 }
 
+function isCC() { return $('instSel').value === 'Claude Code'; }
+
 function handle(msg) {
+  if (msg.type === 'cc_sessions') {
+    sessions = msg.items;
+    if (isCC()) { renderSessions(); if (sessions.length && !currentSession) pickSession(sessions[0].id); }
+    return;
+  }
+  if (msg.type === 'cc_history') {
+    if (msg.session !== currentSession) return;
+    $('chat').innerHTML = '';
+    streaming = null;
+    for (const m of msg.messages) addMsg(m.role === 'assistant' ? 'assistant' : 'user', m.content);
+    $('iMsgCount').textContent = msg.messages.length;
+    return;
+  }
   if (msg.type === 'instances') {
     instances = msg.items;
     const sel = $('instSel'), prev = sel.value;
@@ -188,7 +224,7 @@ function handle(msg) {
     else {
       currentSession = null;
       $('chat').innerHTML = '<div class="empty"><div class="big">◇</div><div>还没有会话,点「新建会话」</div></div>';
-      if (!window._autoTried) { window._autoTried = true; newSession(); }
+      if (!isCC() && !window._autoTried) { window._autoTried = true; newSession(); }
     }
   } else if (msg.type === 'history') {
     if (msg.session !== currentSession) return;
@@ -197,11 +233,23 @@ function handle(msg) {
     for (const m of msg.messages) addMsg(m.role, m.content);
     $('iMsgCount').textContent = msg.messages.length;
   } else if (msg.type === 'event') {
+    if (msg.kind === 'newcc') {
+      const old = currentSession;
+      currentSession = msg.new_session;
+      $('iSessId').textContent = msg.new_session;
+      sessions.unshift({id: msg.new_session, title: msg.text, cwd: ''});
+      renderSessions();
+      return;
+    }
     if (msg.session !== currentSession) return;
     if (msg.kind === 'delta') {
       if (!streaming) streaming = addMsg('assistant', '');
       streaming.querySelector('.body').textContent += msg.text;
       scrollBottom();
+    } else if (msg.kind === 'tool') {
+      addMsg('tool', msg.text);
+    } else if (msg.kind === 'perm') {
+      addPermCard(msg.request_id, msg.text);
     } else if (msg.kind === 'done') { streaming = null; $('iMsgCount').textContent = $('chat').querySelectorAll('.msg.assistant,.msg.user').length; }
     else if (msg.kind === 'error') { streaming = null; addMsg('system', msg.text); }
   } else if (msg.type === 'error') { addMsg('system', msg.text); }
@@ -216,24 +264,57 @@ function renderSessions() {
     const div = document.createElement('div');
     div.className = 'sessItem' + (s.id === currentSession ? ' active' : '');
     div.textContent = s.title;
+    div.dataset.cwd = s.cwd || '';
     div.onclick = () => { pickSession(s.id); closeDrawers(); };
     list.appendChild(div);
   }
+}
+
+function addPermCard(rid, text) {
+  const div = document.createElement('div');
+  div.className = 'msg perm';
+  const t = document.createElement('div');
+  t.className = 'permText';
+  t.textContent = '⚠ 需要允许:' + text;
+  const btns = document.createElement('div');
+  btns.className = 'permBtns';
+  const ok = document.createElement('button');
+  ok.textContent = '允许'; ok.className = 'allow';
+  const no = document.createElement('button');
+  no.textContent = '拒绝'; no.className = 'deny';
+  const done = allow => {
+    ws.send(JSON.stringify({type:'cc_approve', request_id: rid, allow}));
+    ok.disabled = no.disabled = true;
+    div.classList.add('answered');
+  };
+  ok.onclick = () => done(true);
+  no.onclick = () => done(false);
+  btns.append(ok, no);
+  div.append(t, btns);
+  $('chat').appendChild(div);
+  scrollBottom();
 }
 
 function pickSession(id) {
   currentSession = id;
   streaming = null;
   const s = sessions.find(x => x.id === id);
-  $('headTitle').textContent = s ? s.title : '远程控制';
+  $('headTitle').textContent = s ? s.title : (id === '(new)' ? '新任务' : '远程控制');
   $('iSessId').textContent = id || '—';
+  $('iCwd').textContent = (s && s.cwd) || (isCC() ? '(新会话)' : '—');
   renderSessions();
-  loadHistory();
+  if (isCC()) {
+    if (id === '(new)') { $('chat').innerHTML = ''; $('iMsgCount').textContent = 0; return; }
+    ws.readyState === 1 && ws.send(JSON.stringify({type:'cc_history', session: id}));
+  } else loadHistory();
 }
 
 function pickInstance() {
   $('iInst').textContent = $('instSel').value || '—';
   $('iInstState').textContent = $('instSel').value ? '在线' : '离线';
+  $('ccControls').classList.toggle('hidden', !isCC());
+  $('rowMsgCount').classList.toggle('hidden', isCC());
+  currentSession = null;
   loadSessions();
 }
 
@@ -244,6 +325,9 @@ function addMsg(role, text) {
     const who = document.createElement('div'); who.className = 'who'; who.textContent = $('instSel').value || 'agent';
     const body = document.createElement('div'); body.className = 'body'; body.textContent = text;
     div.append(who, body);
+  } else if (role === 'tool') {
+    div.className = 'msg tool';
+    div.textContent = text;
   } else {
     div.className = 'msg ' + role;
     div.textContent = text;
@@ -259,7 +343,13 @@ function send() {
   if (!text || !currentSession) return;
   $('prompt').value = ''; autoGrow($('prompt'));
   addMsg('user', text);
-  ws.send(JSON.stringify({type:'send', session: currentSession, text}));
+  if (isCC()) {
+    const cur = sessions.find(x => x.id === currentSession);
+    ws.send(JSON.stringify({type:'cc_send', session: currentSession, text,
+      model: $('modelSel').value, mode: $('modeSel').value, cwd: cur ? cur.cwd : ''}));
+  } else {
+    ws.send(JSON.stringify({type:'send', session: currentSession, text}));
+  }
 }
 function onKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }
 function autoGrow(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
@@ -274,6 +364,7 @@ function loadHistory() {
 function newSession() {
   const inst = $('instSel').value;
   if (!inst) { addMsg('system', '没有在线实例'); return; }
+  if (isCC()) { pickSession('(new)'); closeDrawers(); return; }
   ws.send(JSON.stringify({type:'create', instance: inst}));
   closeDrawers();
 }
