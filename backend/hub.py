@@ -5,6 +5,7 @@
 - token 首次启动自动生成在 backend/data/token.json
 """
 import asyncio
+import ipaddress
 import json
 import time
 import uuid
@@ -32,6 +33,20 @@ def load_token() -> str:
 
 
 TOKEN = load_token()
+
+# tailnet/局域网内免密钥:Tailscale 本身就是第一层门禁
+TRUSTED_NETS = [
+    ipaddress.ip_network(n)
+    for n in ("100.64.0.0/10", "192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8")
+]
+
+
+def is_trusted(ws) -> bool:
+    try:
+        ip = ipaddress.ip_address(ws.client.host)
+    except ValueError:
+        return False
+    return any(ip in net for net in TRUSTED_NETS)
 
 app = FastAPI(title="RemoteControl Hub")
 
@@ -104,7 +119,7 @@ async def index():
 
 @app.websocket("/ws/agent")
 async def agent_ws(ws: WebSocket):
-    if ws.query_params.get("token") != TOKEN:
+    if not (is_trusted(ws) or ws.query_params.get("token") == TOKEN):
         await ws.close(code=4401)
         return
     await ws.accept()
@@ -140,7 +155,7 @@ async def agent_ws(ws: WebSocket):
 
 @app.websocket("/ws/browser")
 async def browser_ws(ws: WebSocket):
-    if ws.query_params.get("token") != TOKEN:
+    if not (is_trusted(ws) or ws.query_params.get("token") == TOKEN):
         await ws.close(code=4401)
         return
     await ws.accept()

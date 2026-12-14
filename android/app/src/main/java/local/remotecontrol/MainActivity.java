@@ -18,22 +18,21 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final int CURRENT_VERSION_CODE = 2;
+    private static final String DEFAULT_SERVER = "100.91.7.76:8090";
+    private static final String DEFAULT_KEY = "lbt0118";
     private WebView web;
     private LinearLayout form;
     private String server;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        server = prefs.getString("server", "");
-        String key = prefs.getString("key", "");
-        if (server.isEmpty() || key.isEmpty()) {
-            buildForm(prefs, server);
-        } else {
-            buildWebView("http://" + server + "/?key=" + key);
-            checkUpdate();
-        }
+        prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        server = prefs.getString("server", DEFAULT_SERVER);
+        String key = prefs.getString("key", DEFAULT_KEY);
+        buildWebView("http://" + server + "/?key=" + key);
+        checkUpdate();
     }
 
     private void checkUpdate() {
@@ -146,6 +145,12 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         web.setBackgroundColor(Color.parseColor("#0f1115"));
+        web.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override
+            public void onReceivedError(android.webkit.WebView v, int code, String desc, String url) {
+                runOnUiThread(() -> buildForm(prefs, server));
+            }
+        });
         web.loadUrl(url);
         setContentView(web);
     }

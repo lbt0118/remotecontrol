@@ -68,11 +68,16 @@ function login() {
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
-function connect(token) {
+function connect(token, first) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  let opened = false;
   ws = new WebSocket(`${proto}://${location.host}/ws/browser?token=${encodeURIComponent(token)}`);
-  ws.onopen = () => { $('login').classList.add('hidden'); $('status').textContent = '已连接'; $('status').classList.add('on'); };
-  ws.onclose = () => { $('status').textContent = '断开,重连中…'; $('status').classList.remove('on'); setTimeout(() => connect(token), 3000); };
+  ws.onopen = () => { opened = true; $('login').classList.add('hidden'); $('status').textContent = '已连接'; $('status').classList.add('on'); };
+  ws.onclose = () => {
+    if (!opened && first) { $('login').classList.remove('hidden'); return; }
+    $('status').textContent = '断开,重连中…'; $('status').classList.remove('on');
+    setTimeout(() => connect(token), 3000);
+  };
   ws.onmessage = e => handle(JSON.parse(e.data));
 }
 
@@ -135,10 +140,11 @@ function send() {
 $('instance').onchange = loadSessions;
 $('session').onchange = () => { currentSession = $('session').value; streaming = null; loadHistory(); };
 
-const urlToken = new URLSearchParams(location.search).get('token');
+const urlToken = new URLSearchParams(location.search).get('token') || new URLSearchParams(location.search).get('key');
 const saved = localStorage.getItem('rc_token');
 if (urlToken) { $('token').value = urlToken; login(); }
-else if (saved) { $('token').value = saved; login(); }
+else if (saved) { $('token').value = saved; connect(saved); }
+else connect('', true);
 </script>
 </body>
 </html>
