@@ -62,7 +62,7 @@ const $ = id => document.getElementById(id);
 
 function login() {
   const q = new URLSearchParams(location.search);
-  const token = $('token').value.trim().toUpperCase() || q.get('key') || q.get('token') || '';
+  const token = $('token').value.trim() || q.get('key') || q.get('token') || '';
   localStorage.setItem('rc_token', token);
   connect(token);
 }

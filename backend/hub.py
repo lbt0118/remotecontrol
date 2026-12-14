@@ -6,7 +6,6 @@
 """
 import asyncio
 import json
-import secrets
 import time
 import uuid
 from pathlib import Path
@@ -21,18 +20,15 @@ WEB_DIR = BASE_DIR.parent / "web"
 TOKEN_FILE = DATA_DIR / "token.json"
 
 
-KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 去掉易混淆的 O/0/I/1
+DEFAULT_KEY = "lbt0118"
 
 
 def load_token() -> str:
     DATA_DIR.mkdir(exist_ok=True)
     if TOKEN_FILE.exists():
-        token = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))["token"]
-        if len(token) == 8 and all(c in KEY_ALPHABET for c in token):
-            return token
-    token = "".join(secrets.choice(KEY_ALPHABET) for _ in range(8))
-    TOKEN_FILE.write_text(json.dumps({"token": token}), encoding="utf-8")
-    return token
+        return json.loads(TOKEN_FILE.read_text(encoding="utf-8"))["token"]
+    TOKEN_FILE.write_text(json.dumps({"token": DEFAULT_KEY}), encoding="utf-8")
+    return DEFAULT_KEY
 
 
 TOKEN = load_token()

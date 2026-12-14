@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
 
         EditText keyField = new EditText(this);
         keyField.setHint("唯一密钥");
-        keyField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        keyField.setInputType(InputType.TYPE_CLASS_TEXT);
         keyField.setTextColor(Color.WHITE);
         keyField.setHintTextColor(Color.parseColor("#8b93a3"));
 
@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         go.setTextColor(Color.WHITE);
         go.setOnClickListener(v -> {
             String s = serverField.getText().toString().trim();
-            String k = keyField.getText().toString().trim().toUpperCase();
+            String k = keyField.getText().toString().trim();
             if (s.isEmpty() || k.isEmpty()) {
                 Toast.makeText(this, "服务器和密钥都要填", Toast.LENGTH_SHORT).show();
                 return;
