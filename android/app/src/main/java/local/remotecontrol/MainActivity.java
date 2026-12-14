@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int CURRENT_VERSION_CODE = 2;
+    private static final int CURRENT_VERSION_CODE = 4;
     private static final String DEFAULT_SERVER = "100.91.7.76:8090";
     private static final String DEFAULT_KEY = "lbt0118";
     private WebView web;
